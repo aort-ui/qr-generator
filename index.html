@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pro QR Generator - Fixed</title>
+    <script src="https://unpkg.com/easyqrcodejs/dist/easy.qrcode.min.js"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 40px; background: #1a1a1a; color: #ffffff;}
+        .controls { margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .input-group { display: flex; gap: 10px; align-items: center; }
+        
+        input[type="text"] { padding: 10px; width: 300px; font-size: 16px; background: #333; color: white; border: 1px solid #555; }
+        input[type="file"] { background: #333; color: white; padding: 8px; border: 1px solid #555; cursor: pointer;}
+        
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; background: #FFFF00; color: black; font-weight: bold; border: none; border-radius: 4px; }
+        button:hover { background: #cccc00; }
+        
+        #qrcode { display: flex; justify-content: center; margin-top: 20px; }
+        #qrcode canvas, #qrcode img { max-width: 400px; height: auto; box-shadow: 0px 4px 15px rgba(0,0,0,0.5); border-radius: 8px;}
+        
+        .id-display { margin-top: 15px; font-family: monospace; color: #aaa; }
+    </style>
+</head>
+<body>
+
+    <h2>Pro QR Code Generator</h2>
+    
+    <div class="controls">
+        <div class="input-group">
+            <label>1. Upload Logo:</label>
+            <input type="file" id="logoInput" accept="image/png, image/jpeg">
+        </div>
+        <div class="input-group">
+            <input type="text" id="baseUrl" value="https://linktr.ee/williams_electric_tools" placeholder="Enter base URL">
+            <input type="text" id="qrText" value="Ladder #1. If found, please scan" placeholder="Enter bottom text">
+        </div>
+        <div class="input-group">
+            <button onclick="generateNewQR()">2. Generate Unique QR</button>
+            <button onclick="downloadQR()">3. Download Image</button>
+        </div>
+    </div>
+
+    <div id="qrcode"></div>
+    <div class="id-display" id="idDisplay">No code generated yet.</div>
+
+    <script>
+        let currentUUID = "";
+        let qrcodeInstance = null;
+        let currentLogoBase64 = null;
+
+        // Convert uploaded logo to a secure format to fix download errors
+        document.getElementById('logoInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    currentLogoBase64 = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function generateNewQR() {
+            currentUUID = crypto.randomUUID();
+            const baseUrl = document.getElementById("baseUrl").value;
+            const fullTrackingUrl = baseUrl + "?qr_id=" + currentUUID;
+            
+            document.getElementById("idDisplay").innerHTML = 
+                "<strong>Generated ID:</strong> " + currentUUID + 
+                "<br><strong>Target URL:</strong> " + fullTrackingUrl;
+
+            document.getElementById("qrcode").innerHTML = "";
+
+            // Generate ONLY the QR code (no text) to prevent overlaps
+            var options = {
+                text: fullTrackingUrl, 
+                width: 800,
+                height: 800,
+                colorDark : "#FFFF00", 
+                colorLight : "#000000",
+                correctLevel : QRCode.CorrectLevel.H,
+                logoBackgroundTransparent: false,
+                logoBackgroundColor: "#000000"
+            };
+
+            // Apply logo if one was uploaded
+            if (currentLogoBase64) {
+                options.logo = currentLogoBase64;
+                options.logoWidth = 200;
+                options.logoHeight = 200;
+            }
+
+            qrcodeInstance = new QRCode(document.getElementById("qrcode"), options);
+        }
+
+        function downloadQR() {
+            let qrCanvas = document.querySelector('#qrcode canvas');
+            let qrImg = document.querySelector('#qrcode img');
+            let sourceElement = qrCanvas || qrImg;
+
+            if (!sourceElement) {
+                alert("Please generate a QR code first!");
+                return;
+            }
+
+            // Create a brand new, taller canvas behind the scenes
+            const finalCanvas = document.createElement('canvas');
+            const ctx = finalCanvas.getContext('2d');
+            
+            const qrSize = 800;
+            const textSpace = 120; // Extra room for the text at the bottom
+            
+            finalCanvas.width = qrSize;
+            finalCanvas.height = qrSize + textSpace;
+            
+            // Fill background with black
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+            
+            // Draw the QR Code at the top
+            ctx.drawImage(sourceElement, 0, 0, qrSize, qrSize);
+            
+            // Draw the text perfectly in the empty bottom space
+            const text = document.getElementById("qrText").value;
+            ctx.fillStyle = "#FFFF00";
+            ctx.font = "bold 40px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(text, finalCanvas.width / 2, 800 + (textSpace / 2));
+            
+            // Trigger the download
+            try {
+                const imageUrl = finalCanvas.toDataURL("image/png");
+                const downloadLink = document.createElement('a');
+                downloadLink.href = imageUrl;
+                downloadLink.download = "QR_" + currentUUID + ".png";
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+            } catch (e) {
+                alert("Download failed. Make sure you use the 'Upload Logo' button instead of keeping logo.png in the folder.");
+                console.error(e);
+            }
+        }
+    </script>
+
+</body>
+</html>
