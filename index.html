@@ -61,7 +61,8 @@
         });
 
         function generateNewQR() {
-            currentUUID = crypto.randomUUID();
+            // Generates a short, 6-character random string (e.g., A4F9Z1)
+            currentUUID = Math.random().toString(36).substring(2, 8).toUpperCase();
             const baseUrl = document.getElementById("baseUrl").value;
             const fullTrackingUrl = baseUrl + "?qr_id=" + currentUUID;
             
